@@ -128,6 +128,9 @@ class Compiled extends AbstractFactory
          * _d_: default value in case environment variable specified by _a_ does not exist
          */
         foreach ($args as $key => &$argument) {
+            // An explicitly passed key wins for every parameter, null included, matching
+            // AbstractFactory and Dynamic\Production. Before, an explicit null was replaced by
+            // the compiled entry, so callers relying on that fallback now get a TypeError.
             if (isset($arguments[$key]) || array_key_exists($key, $arguments)) {
                 $argument = $arguments[$key];
             } elseif (isset($argument['_i_'])) {

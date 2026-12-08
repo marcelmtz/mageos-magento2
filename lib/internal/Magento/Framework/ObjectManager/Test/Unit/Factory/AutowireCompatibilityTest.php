@@ -130,4 +130,31 @@ class AutowireCompatibilityTest extends TestCase
         self::assertSame($dependency, $factory->create(AutowireOptional::class)->dependency);
         self::assertNull($factory->create(AutowireOptional::class, ['dependency' => null])->dependency);
     }
+
+    /**
+     * Explicit null also overrides the compiled entry of a parameter without the attribute.
+     *
+     * Before compiled mode honoured explicit null, the compiled instance or default value
+     * silently replaced it, unlike developer mode. Pin the aligned behavior so the change
+     * is intentional for every parameter, not only autowired ones.
+     */
+    public function testCompiledFactoryHonorsExplicitNullForUnattributedArgument(): void
+    {
+        $config = $this->createStub(Config::class);
+        $config->method('getArguments')->willReturnMap([
+            [AutowireOptional::class, [
+                'dependency' => ['_vn_' => true],
+                'unattributed' => ['_i_' => stdClass::class],
+            ]],
+        ]);
+        $config->method('getInstanceType')->willReturnMap([
+            [AutowireOptional::class, AutowireOptional::class],
+        ]);
+        $unattributed = new stdClass();
+        $sharedInstances = [stdClass::class => $unattributed];
+        $factory = new Compiled($config, $sharedInstances);
+
+        self::assertSame($unattributed, $factory->create(AutowireOptional::class)->unattributed);
+        self::assertNull($factory->create(AutowireOptional::class, ['unattributed' => null])->unattributed);
+    }
 }
