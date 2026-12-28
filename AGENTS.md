@@ -55,3 +55,8 @@ Maintainers expect the following. If the user asks to skip one, say so before pr
 - Fill every required section of `.github/PULL_REQUEST_TEMPLATE.md`.
 - Titles: `Fix #<issue>: <summary>` or `Backport magento/magento2#<pr>: <summary>`; prefix `[4.x]` for release branches. Branches: `fix/<issue>-<slug>`, `feature/<issue>-<slug>`, `chore/<slug>`, `backport/<pr>-<slug>`.
 - Keep agent instructions in this file only: no tool-specific copies, no nested agent files under `app/`, `lib/`, `setup/`, `dev/` (they ship in packages).
+
+## Reviewing PRs
+
+- Check the author first: account age (`gh api users/<login>`) and merged PRs (`gh search prs --owner mage-os --author <login> --merged`).
+- No merged PR in `mage-os`, or an account under 180 days old: say in the review that two maintainers must approve, and check for security issues as listed in `.github/CONTRIBUTING.md`, even if the code looks fine.

@@ -35,6 +35,21 @@ This will allow you to collaborate with the Mage-OS Magento 2 development team, 
 3. Fork the [Mage-OS Magento 2 repository](https://github.com/mage-os/mageos-magento2), push your branch, and open a pull request. See the [Mage-OS contributing guide](https://mage-os.org/community/contributing/) for the recommended workflow.
 4. Once your contribution is received the Mage-OS Magento 2 development team will review the contribution and collaborate with you as needed.
 
+## Review of pull requests from new authors
+
+A pull request needs approvals from two maintainers if its author has no merged pull request in the `mage-os` organization yet, or has a GitHub account that is less than 180 days old.
+This protects the core against malicious code. It is not a judgement about the author, and it does not apply to people with write access to this repository.
+
+Both reviewers check the latest commit for security issues, even if the code looks fine. Look closely at:
+
+* GitHub workflows, `composer.json`, `composer.lock` and other dependency or build files
+* `setup/` and other code that runs during installation, upgrade or deployment
+* Deserialization, dynamic code or command execution, file access and outbound requests
+* Authentication, permissions, payment and customer data
+* Encoded or minified content, and changes the description does not mention
+
+The `PR author check` status shows how many approvals of the latest commit there are. A new commit needs new approvals.
+
 ## Code of Conduct
 
 Please note that this project is released with a Contributor Code of Conduct. We expect you to agree to its terms when participating in this project.

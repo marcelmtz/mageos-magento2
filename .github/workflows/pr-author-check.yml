@@ -1,0 +1,127 @@
+name: PR Author Check
+
+# Pull requests from new or unknown authors need two approvals, see .github/CONTRIBUTING.md.
+# This runs with a write token: never check out or run code of the pull request here.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_run:
+    workflows: ["PR Author Check Trigger"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Number of the pull request to check again
+        required: true
+        type: number
+
+permissions:
+  pull-requests: write # add the label
+  statuses: write # set the "PR author check" status
+
+concurrency:
+  group: pr-author-check-${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || inputs.pull_request }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the author and count approvals
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const MIN_ACCOUNT_AGE_DAYS = 180;
+            const REQUIRED_APPROVALS = 2;
+            const LABEL = 'needs two reviews';
+            const STATUS = 'PR author check';
+            const { owner, repo } = context.repo;
+
+            async function findPullRequests() {
+              if (context.eventName === 'pull_request_target') {
+                return [context.payload.pull_request.number];
+              }
+              if (context.eventName === 'workflow_dispatch') {
+                return [Number(context.payload.inputs.pull_request)];
+              }
+              // workflow_run.pull_requests is empty for forks, so look the pull request up by its branch
+              const run = context.payload.workflow_run;
+              if (!run.head_repository) {
+                return [];
+              }
+              const { data } = await github.rest.pulls.list({
+                owner, repo, state: 'open', head: `${run.head_repository.owner.login}:${run.head_branch}`,
+              });
+              return data.map((pr) => pr.number);
+            }
+
+            async function canWrite(username) {
+              const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ owner, repo, username });
+              return ['admin', 'write'].includes(data.permission);
+            }
+
+            async function reasonsForTwoReviews(pr) {
+              // Only people with write access can push a branch to this repository
+              if (pr.head.repo?.id === pr.base.repo.id) {
+                return [];
+              }
+              if (!pr.user) {
+                return ['deleted account'];
+              }
+              const username = pr.user.login;
+              if (await canWrite(username)) {
+                return [];
+              }
+              const reasons = [];
+              const { data: user } = await github.rest.users.getByUsername({ username });
+              const ageInDays = Math.floor((Date.now() - Date.parse(user.created_at)) / 86400000);
+              if (ageInDays < MIN_ACCOUNT_AGE_DAYS) {
+                reasons.push(`account is ${ageInDays} days old`);
+              }
+              const { data: merged } = await github.rest.search.issuesAndPullRequests({
+                q: `is:pr is:merged org:${owner} author:${username}`, per_page: 1, advanced_search: 'true',
+              });
+              if (merged.total_count === 0) {
+                reasons.push(`no merged PRs in ${owner}`);
+              }
+              return reasons;
+            }
+
+            // Counts people with write access whose latest verdict approves the current head commit
+            async function countApprovals(pr) {
+              const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                owner, repo, pull_number: pr.number, per_page: 100,
+              });
+              const latest = new Map();
+              for (const review of reviews) {
+                if (review.user && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state)) {
+                  latest.set(review.user.login, review);
+                }
+              }
+              let approvals = 0;
+              for (const [username, review] of latest) {
+                if (review.state === 'APPROVED' && review.commit_id === pr.head.sha && await canWrite(username)) {
+                  approvals++;
+                }
+              }
+              return approvals;
+            }
+
+            for (const pull_number of await findPullRequests()) {
+              const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number });
+              const reasons = await reasonsForTwoReviews(pr);
+              let state = 'success';
+              let description = 'Known author, the normal review rules apply';
+              if (reasons.length) {
+                const approvals = await countApprovals(pr);
+                state = approvals >= REQUIRED_APPROVALS ? 'success' : 'pending';
+                description = `${approvals}/${REQUIRED_APPROVALS} approvals of the latest commit (${reasons.join(', ')})`;
+              }
+              core.info(`#${pull_number}: ${state}, ${description}`);
+              await github.rest.repos.createCommitStatus({
+                owner, repo, sha: pr.head.sha, state, context: STATUS, description,
+              });
+              if (reasons.length && !pr.labels.some((label) => label.name === LABEL)) {
+                await github.rest.issues.addLabels({ owner, repo, issue_number: pull_number, labels: [LABEL] });
+              }
+            }

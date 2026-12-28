@@ -1,0 +1,16 @@
+name: PR Author Check Trigger
+
+# A review on a pull request from a fork only gets a read-only token, and runs the workflow file of the pull request.
+# So this workflow does nothing itself: its completion starts "PR Author Check" from the default branch.
+on:
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "Review changed, PR Author Check runs next."
