@@ -63,7 +63,7 @@ class Builder implements BuilderInterface, BuildStateInterface
      */
     public function build()
     {
-        if (!$this->isBuilt) {
+        if (!$this->isBuilt && !$this->isLayoutBuilding()) {
             $this->isBuilt = true;
             $this->isBuilding = true;
             try {
@@ -83,6 +83,16 @@ class Builder implements BuilderInterface, BuildStateInterface
     public function isBuilding(): bool
     {
         return $this->isBuilding;
+    }
+
+    /**
+     * Whether any builder is currently building the layout
+     *
+     * @return bool
+     */
+    private function isLayoutBuilding(): bool
+    {
+        return $this->layout instanceof BuildStateInterface && $this->layout->isBuilding();
     }
 
     /**

@@ -1,7 +1,7 @@
 <?php
 /**
- * Copyright 2026 Mage-OS
- * All Rights Reserved.
+ * Copyright © Mage-OS. All rights reserved.
+ * See COPYING.txt for license details.
  */
 declare(strict_types=1);
 
@@ -65,6 +65,18 @@ class NestedLayoutBuildTest extends TestCase
             $this->createBuilder('inner');
             $this->pageConfig->publicBuild();
             $this->layout->publicBuild();
+        });
+
+        $outer->build();
+
+        $this->assertSame(['outer:load', 'outer:xml', 'outer:blocks'], $this->log);
+    }
+
+    public function testEarlierUnbuiltPageBuilderDoesNotStartNestedBuild(): void
+    {
+        $this->createBuilder('view');
+        $outer = $this->createLayoutBuilder('outer', function () {
+            $this->pageConfig->publicBuild();
         });
 
         $outer->build();
